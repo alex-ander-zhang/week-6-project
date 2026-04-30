@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>The Turing Trap</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=UnifrakturMaguntia&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<style>
+:root{
+  --bg:#080c16;--card:#0d1220;--border:#162040;--accent:#6ec4a8;
+  --auto:#e8524a;--aug:#6ec4a8;--gold:#dbb840;--purple:#9878c0;
+  --text:#c0c8d8;--muted:#8890a4;--dim:#5a6070;
+  --sky1:#0a1228;--sky2:#141e3a;--sky3:#1a2848;
+}
+.trap{
+  --bg:#10060a;--card:#180d12;--border:#3a181a;--accent:#d84040;
+  --sky1:#1a0808;--sky2:#2a0e0e;--sky3:#381414;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;overflow-x:hidden;transition:background .8s}
+#app{max-width:520px;margin:0 auto;padding:12px 14px}
+.mono{font-family:'JetBrains Mono',monospace}
+.serif{font-family:'Instrument Serif',Georgia,serif;font-style:italic}
+.news-font{font-family:'Playfair Display',Georgia,serif}
+.gothic{font-family:'UnifrakturMaguntia',cursive}
+
+/* Animations */
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideInLeft{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:translateX(0)}}
+@keyframes slideInRight{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+@keyframes cardDeal{from{opacity:0;transform:translateY(60px) rotateZ(-3deg) scale(.9)}to{opacity:1;transform:translateY(0) rotateZ(0) scale(1)}}
+@keyframes chainStep{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+@keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}
+@keyframes glowPulse{0%,100%{box-shadow:0 0 8px rgba(232,82,74,0)}50%{box-shadow:0 0 20px rgba(232,82,74,.3)}}
+@keyframes skyPulse{0%,100%{opacity:.15}50%{opacity:.35}}
+.fade-up{animation:fadeUp .5s ease both}
+.fade-in{animation:fadeIn .4s ease both}
+
+/* Sound toggle */
+.sound-btn{position:fixed;top:12px;right:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:6px 12px;font-size:11px;color:#666;cursor:pointer;z-index:100;font-family:'Outfit',sans-serif;transition:all .2s}
+.sound-btn:hover{background:rgba(255,255,255,.1);color:#999}
+
+/* Panel */
+.panel{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px;transition:all .6s}
+
+/* Buttons */
+.btn{width:100%;padding:14px 0;background:var(--accent);border:none;border-radius:8px;font-family:'Outfit',sans-serif;font-size:14px;font-weight:600;color:#080c16;cursor:pointer;letter-spacing:.3px;transition:all .2s}
+.btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.btn-gold{background:var(--gold)}
+.btn-auto{background:var(--auto)}
+
+/* Metrics */
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.metric{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 12px;transition:all .6s}
+.metric-label{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:1.2px;font-family:'JetBrains Mono',monospace}
+.metric-value{font-size:18px;font-weight:700;font-family:'JetBrains Mono',monospace}
+
+/* City skyline */
+.skyline-wrap{width:100%;margin-bottom:14px;border-radius:12px;overflow:hidden;position:relative;border:1px solid var(--border);transition:border-color .8s}
+
+/* Cards */
+.cards-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.p-card{background:var(--card);border:2px solid var(--border);border-radius:10px;padding:14px 12px;cursor:pointer;transition:all .25s;position:relative;overflow:hidden}
+.p-card:hover{border-color:rgba(255,255,255,.15);transform:translateY(-2px)}
+.p-card.sel-auto{background:rgba(232,82,74,.1);border-color:var(--auto)}
+.p-card.sel-aug{background:rgba(110,196,168,.1);border-color:var(--aug)}
+.p-card.dimmed{opacity:.35;pointer-events:none;transform:none}
+.p-card .card-icon{font-size:26px;margin-bottom:8px}
+.p-card .card-name{font-size:12px;font-weight:600;margin-bottom:5px;line-height:1.3}
+.p-card .card-desc{font-size:10px;color:var(--dim);line-height:1.45;margin-bottom:10px}
+.p-card .lock{position:absolute;top:8px;right:8px;font-size:11px;opacity:.5}
+.p-card .check{position:absolute;top:8px;left:8px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;color:#080c16;font-weight:700}
+.tag{font-size:8px;border-radius:3px;padding:2px 5px;display:inline-block;font-family:'JetBrains Mono',monospace;margin-right:3px;margin-bottom:3px;border:1px solid}
+
+/* Advisors */
+.advisors{display:flex;gap:6px;margin-bottom:14px}
+.advisor{flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 8px;transition:all .5s}
+.advisor.faded{opacity:.3;transform:scale(.93)}
+
+/* Newspaper */
+.newspaper{background:#f4efe6;color:#1a1a1a;border-radius:4px;padding:0;margin-bottom:12px;overflow:hidden;font-family:'Playfair Display',Georgia,serif}
+.news-mast{text-align:center;padding:14px 16px 10px;border-bottom:3px double #1a1a1a}
+.news-mast h2{font-family:'UnifrakturMaguntia',cursive;font-size:28px;font-weight:400;color:#1a1a1a;margin-bottom:2px;letter-spacing:1px}
+.news-mast .dateline{font-size:9px;color:#666;font-family:'Outfit',sans-serif;letter-spacing:2px;text-transform:uppercase}
+.news-body{padding:14px 16px}
+.news-headline{font-size:20px;font-weight:700;line-height:1.25;margin-bottom:8px;color:#1a1a1a;font-family:'Playfair Display',Georgia,serif}
+.news-sub{font-size:12px;color:#444;line-height:1.5;margin-bottom:12px;font-style:italic;font-family:'Playfair Display',Georgia,serif}
+.news-rule{border:none;border-top:1px solid #ccc;margin:12px 0}
+.news-sidebar{display:flex;gap:12px}
+.news-sidebar-item{flex:1;font-size:11px;color:#555;line-height:1.5;padding-top:4px;border-top:2px solid #1a1a1a;font-family:'Playfair Display',Georgia,serif}
+.news-sidebar-item strong{color:#1a1a1a;display:block;font-size:12px;margin-bottom:3px}
+.news-worker{margin-top:12px;padding:10px 12px;background:#ece7dc;border-radius:4px;font-size:11px;color:#555;line-height:1.5;font-family:'Outfit',sans-serif}
+.news-worker strong{color:#333}
+
+/* Consequence chain */
+.chain{margin-bottom:14px}
+.chain-step{display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:2px;border-radius:6px;font-size:12px;line-height:1.4}
+.chain-arrow{color:var(--dim);font-size:10px;padding-left:20px;margin-bottom:2px}
+
+/* Sentiment */
+.sentiment{margin-bottom:14px}
+.sent-bar-wrap{height:10px;background:rgba(255,255,255,.06);border-radius:5px;overflow:hidden;position:relative}
+.sent-bar{height:100%;border-radius:5px;transition:width .8s ease,background .8s ease}
+.sent-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+
+/* Round dots */
+.round-dots{display:flex;gap:5px}
+.round-dot{width:8px;height:8px;border-radius:50%;transition:background .4s}
+
+/* Lobby */
+.lobby-btns{display:flex;gap:10px}
+.lobby-btns .btn{flex:1}
+
+/* Divergence chart */
+.div-chart{margin-bottom:12px}
+
+/* End screen */
+.end-narrative{text-align:center;padding:28px 22px}
+.end-title{font-family:'Instrument Serif',serif;font-size:26px;font-style:italic;color:var(--accent);margin-bottom:14px;line-height:1.3;transition:color .8s}
+
+/* Legend */
+.legend{display:flex;gap:14px;margin-top:8px;justify-content:center}
+.legend span{font-size:9px}
+
+/* Intro */
+.intro-title{font-family:'Instrument Serif',serif;font-size:42px;font-style:italic;color:var(--accent);text-align:center;margin-bottom:4px;line-height:1.1}
+.intro-sub{font-size:11px;color:var(--dim);text-align:center;letter-spacing:3px;text-transform:uppercase;font-family:'JetBrains Mono',monospace;margin-bottom:20px}
+.intro-chips{display:flex;gap:8px;margin-bottom:14px}
+.intro-chip{flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 8px;text-align:center}
+.intro-chip .ic-icon{font-size:20px;margin-bottom:6px}
+.intro-chip .ic-label{font-size:10px;color:var(--dim);line-height:1.4}
+</style>
+</head>
+<body>
+<button class="sound-btn" id="soundBtn" onclick="toggleSound()">🔇 Sound Off</button>
+<div id="app"></div>
+<script>
+/* ══════════════════════════════════════════ */
+/*  AUDIO ENGINE                              */
+/* ══════════════════════════════════════════ */
+let audioStarted=false,soundOn=false;
+let synth,filter,lfo,noiseSynth,noiseFilter;
+
+function initAudio(){
+  if(audioStarted)return;
+  audioStarted=true;
+  Tone.start();
+  filter=new Tone.Filter(800,"lowpass").toDestination();
+  synth=new Tone.PolySynth(Tone.Synth,{oscillator:{type:"sine"},envelope:{attack:2,decay:1,sustain:.8,release:3},volume:-22}).connect(filter);
+  lfo=new Tone.LFO(.05,400,1200).start();
+  lfo.connect(filter.frequency);
+  noiseFilter=new Tone.Filter(200,"lowpass").toDestination();
+  noiseSynth=new Tone.Noise({type:"brown",volume:-35}).connect(noiseFilter);
+  updateSound(0.4,false);
+}
+
+function updateSound(gini,inTrap){
+  if(!audioStarted||!soundOn)return;
+  synth.releaseAll();
+  if(inTrap){
+    filter.frequency.rampTo(400,.5);lfo.frequency.value=.15;
+    synth.volume.rampTo(-18,.5);
+    setTimeout(()=>{synth.triggerAttack(["C2","Eb2","Gb3"]);},100);
+    noiseSynth.volume.rampTo(-25,.5);
+    if(noiseSynth.state!=="started")noiseSynth.start();
+  }else if(gini>.55){
+    filter.frequency.rampTo(600,.5);lfo.frequency.value=.1;
+    synth.volume.rampTo(-20,.5);
+    setTimeout(()=>{synth.triggerAttack(["C2","G2","Bb3"]);},100);
+    noiseSynth.volume.rampTo(-30,.5);
+    if(noiseSynth.state!=="started")noiseSynth.start();
+  }else{
+    filter.frequency.rampTo(1000,.5);lfo.frequency.value=.05;
+    synth.volume.rampTo(-22,.5);
+    setTimeout(()=>{synth.triggerAttack(["C3","E3","G3","B3"]);},100);
+    if(noiseSynth.state==="started")noiseSynth.stop();
+  }
+}
+
+function toggleSound(){
+  soundOn=!soundOn;
+  document.getElementById("soundBtn").textContent=soundOn?"🔊 Sound On":"🔇 Sound Off";
+  if(soundOn){initAudio();updateSound(cur().gini,cur().inTrap);}
+  else if(audioStarted){synth.releaseAll();if(noiseSynth.state==="started")noiseSynth.stop();}
+}
+
+/* ══════════════════════════════════════════ */
+/*  DATA                                      */
+/* ══════════════════════════════════════════ */
+const CARDS=[[
+  {id:"a0",n:"Autonomous Delivery Fleet",d:"Replace last-mile drivers with self-driving vans.",t:"auto",icon:"🚛",lk:1,gdp:.12,wage:-.04,fr:.01,gi:.035,chain:["Autonomous trucks deployed","300K drivers displaced","Rural tax base shrinks","Small-town hospital closures"]},
+  {id:"a1",n:"AI-Powered Call Centers",d:"Fully automate customer support with voice AI.",t:"auto",icon:"📞",lk:1,gdp:.08,wage:-.03,fr:.005,gi:.03,chain:["Voice AI replaces support staff","2M call center jobs eliminated","Retraining programs overwhelmed","Consumer satisfaction mixed"]},
+  {id:"g0",n:"AI Diagnostic Copilot",d:"Every doctor gets an AI that catches what humans miss.",t:"aug",icon:"🩺",lk:0,gdp:.05,wage:.04,fr:.12,gi:-.02,chain:["Doctors augmented with AI vision","New role: Clinical AI Specialist","Rural healthcare access expands","Early cancer detection up 40%"]},
+  {id:"g1",n:"AI Tutoring Platform",d:"Personalized AI tutors adapting to each student.",t:"aug",icon:"📚",lk:0,gdp:.04,wage:.03,fr:.14,gi:-.025,chain:["AI tutors deployed in schools","New role: Learning Experience Designer","Achievement gaps narrow","Education workforce grows 15%"]},
+],[
+  {id:"a2",n:"Automated Warehouses",d:"Lights-out fulfillment. Zero human workers.",t:"auto",icon:"📦",lk:1,gdp:.14,wage:-.05,fr:.01,gi:.04,chain:["Warehouses go fully dark","1.5M logistics jobs cut","Shipping costs plummet","Warehouse communities hollowed out"]},
+  {id:"a3",n:"Self-Driving Taxis",d:"Eliminate ride-share drivers entirely.",t:"auto",icon:"🚕",lk:1,gdp:.10,wage:-.04,fr:.01,gi:.035,chain:["Autonomous taxi fleets launch","Gig economy collapses","Urban transport costs halved","Driver unions dissolve"]},
+  {id:"g2",n:"Collaborative Cobots",d:"Robots work alongside workers, amplifying output 5x.",t:"aug",icon:"🤝",lk:0,gdp:.06,wage:.05,fr:.10,gi:-.02,chain:["Cobots deployed on factory floors","Workers retrained as cobot operators","Manufacturing output per worker 5x","Factory wages rise 30%"]},
+  {id:"g3",n:"AI Drug Discovery Lab",d:"Accelerate pharma R&D, creating new therapist roles.",t:"aug",icon:"💊",lk:0,gdp:.07,wage:.04,fr:.15,gi:-.025,chain:["AI accelerates molecule screening","New role: Computational Pharmacist","Drug development time halved","Rare disease treatments surge"]},
+],[
+  {id:"a4",n:"Automated Legal Review",d:"AI replaces paralegals for document work.",t:"auto",icon:"⚖️",lk:1,gdp:.09,wage:-.04,fr:.005,gi:.04,chain:["Legal AI deployed at major firms","Paralegal profession eliminated","Legal costs drop 50%","Access to justice improves but lawyers consolidate"]},
+  {id:"a5",n:"Robotic Surgery Suites",d:"Fully autonomous surgery — no surgeon needed.",t:"auto",icon:"🔬",lk:1,gdp:.11,wage:-.05,fr:.02,gi:.04,chain:["Autonomous surgery approved","Surgical residencies cancelled","Complication rates drop 60%","Medical profession fractures"]},
+  {id:"g4",n:"AI Climate Engineering",d:"Human-AI teams design carbon capture at scale.",t:"aug",icon:"🌍",lk:0,gdp:.06,wage:.04,fr:.16,gi:-.02,chain:["Climate AI teams formed globally","New role: Atmospheric Systems Engineer","Carbon removal scales 10x","Green economy employs millions"]},
+  {id:"g5",n:"Neural Design Tools",d:"Brain-computer interfaces let architects think buildings into being.",t:"aug",icon:"🧠",lk:0,gdp:.08,wage:.06,fr:.18,gi:-.03,chain:["Neural interfaces hit market","New role: Cognitive Architect","Structures imagined into existence","Design workforce transforms"]},
+],[
+  {id:"a6",n:"Autonomous Construction",d:"Robotic crews build structures with no humans.",t:"auto",icon:"🏗️",lk:1,gdp:.13,wage:-.06,fr:.01,gi:.045,chain:["Robot construction crews deployed","3M construction jobs eliminated","Building costs plummet","Construction towns devastated"]},
+  {id:"a7",n:"AI Content Pipelines",d:"Fully automated media — writing, video, music.",t:"auto",icon:"🎬",lk:1,gdp:.08,wage:-.05,fr:.005,gi:.04,chain:["AI content floods market","Creative professionals displaced","Content costs approach zero","Cultural homogenization accelerates"]},
+  {id:"g6",n:"AI Research Partners",d:"AI collaborates with scientists on novel hypotheses.",t:"aug",icon:"🔭",lk:0,gdp:.07,wage:.05,fr:.20,gi:-.025,chain:["AI research partners deployed","New role: AI-Human Research Lead","Scientific breakthroughs double","Nobel prizes go to human-AI teams"]},
+  {id:"g7",n:"Precision Agri-Copilots",d:"Farmers with AI managing hyper-local crop optimization.",t:"aug",icon:"🌾",lk:0,gdp:.05,wage:.04,fr:.12,gi:-.03,chain:["Precision agriculture scales globally","New role: Agri-Systems Coordinator","Crop yields up 200%","Rural economies revitalized"]},
+],[
+  {id:"a8",n:"Fully Automated Retail",d:"Stores with zero employees. AI handles everything.",t:"auto",icon:"🏪",lk:1,gdp:.10,wage:-.06,fr:.005,gi:.045,chain:["Last retail employees let go","4M service jobs vanish","Shopping costs drop","Main streets become ghost towns"]},
+  {id:"a9",n:"Autonomous Mining",d:"Fully robotic mineral and rare earth extraction.",t:"auto",icon:"⛏️",lk:1,gdp:.14,wage:-.05,fr:.01,gi:.04,chain:["Mines go fully autonomous","Mining communities collapse","Material costs plummet","Environmental monitoring gaps"]},
+  {id:"g8",n:"Genomics Technician Tools",d:"New occupation: AI-augmented genomic engineers.",t:"aug",icon:"🧬",lk:0,gdp:.08,wage:.06,fr:.18,gi:-.03,chain:["Genomic engineering tools released","New role: Genomic Therapist","Personalized medicine mainstream","Healthcare workforce expands"]},
+  {id:"g9",n:"Creative Fusion Interfaces",d:"AI-human partnerships producing new art forms.",t:"aug",icon:"🎨",lk:0,gdp:.05,wage:.05,fr:.16,gi:-.025,chain:["Fusion art movement explodes","New role: Synth-Creative Director","New entertainment categories born","Creative economy doubles"]},
+],[
+  {id:"a10",n:"Automated Finance",d:"AI manages all investment and lending. No humans.",t:"auto",icon:"💰",lk:1,gdp:.11,wage:-.07,fr:.005,gi:.055,chain:["Financial AI takes full control","Banking workforce eliminated","Capital allocation optimized","Systemic risk concentrated"]},
+  {id:"a11",n:"Robot Elder Care",d:"Fully automated care for aging populations.",t:"auto",icon:"🤖",lk:1,gdp:.07,wage:-.04,fr:.01,gi:.035,chain:["Care robots replace nurses","Emotional care quality debated","Healthcare costs drop","Loneliness epidemic worsens"]},
+  {id:"g10",n:"Disaster Response AI",d:"Human coordinators with AI predicting crises.",t:"aug",icon:"🌊",lk:0,gdp:.06,wage:.05,fr:.14,gi:-.025,chain:["Crisis AI deployed globally","New role: Disaster Intelligence Coordinator","Response times cut by 80%","Lives saved per year: 500K+"]},
+  {id:"g11",n:"Synthetic Biology Labs",d:"AI-augmented designers of novel organisms.",t:"aug",icon:"🧪",lk:0,gdp:.09,wage:.07,fr:.22,gi:-.03,chain:["Synth-bio labs open worldwide","New role: Organism Architect","Novel materials revolutionize industry","Bioeconomy employs millions"]},
+],[
+  {id:"a12",n:"Humanoid General Workers",d:"Human-form robots for any existing job.",t:"auto",icon:"🦾",lk:1,gdp:.15,wage:-.08,fr:.01,gi:.06,chain:["Humanoid workers enter workforce","Mass unemployment across sectors","GDP surges but Gini spikes","Political instability rises"]},
+  {id:"a13",n:"Automated Governance",d:"AI manages city services and regulation.",t:"auto",icon:"🏛️",lk:1,gdp:.09,wage:-.05,fr:.005,gi:.05,chain:["AI governance deployed","Public sector jobs eliminated","Efficiency gains massive","Democratic accountability unclear"]},
+  {id:"g12",n:"Space Habitat Engineering",d:"Human-AI teams designing orbital habitats.",t:"aug",icon:"🚀",lk:0,gdp:.10,wage:.07,fr:.25,gi:-.03,chain:["Space engineering programs launch","New role: Orbital Habitat Designer","Frontier economy opens","Thousands of new job categories"]},
+  {id:"g13",n:"AI Fusion Research",d:"Breakthrough energy via human-AI collaboration.",t:"aug",icon:"⚡",lk:0,gdp:.11,wage:.06,fr:.22,gi:-.025,chain:["Fusion breakthrough achieved","New role: Plasma Systems Engineer","Energy becomes near-free","Economic paradigm shifts"]},
+],[
+  {id:"a14",n:"Full Economic Automation",d:"Machines handle all production. Humans optional.",t:"auto",icon:"♟️",lk:1,gdp:.16,wage:-.10,fr:.005,gi:.07,chain:["Total automation achieved","Human labor value approaches zero","GDP peaks but wages collapse","Power fully concentrated"]},
+  {id:"a15",n:"Autonomous Defense",d:"Fully automated military and security.",t:"auto",icon:"🛡️",lk:1,gdp:.08,wage:-.06,fr:.005,gi:.06,chain:["Military fully automated","Security sector jobs gone","Defense costs drop","Autonomous weapons concerns mount"]},
+  {id:"g14",n:"Consciousness Expansion",d:"AI extends human cognition into new dimensions.",t:"aug",icon:"✨",lk:0,gdp:.09,wage:.08,fr:.30,gi:-.035,chain:["Cognitive expansion interfaces released","New role: Consciousness Engineer","Human capabilities transcend biology","Entirely new fields of thought emerge"]},
+  {id:"g15",n:"Planetary Ecosystem Mgmt",d:"Human-AI stewardship of Earth's biosphere.",t:"aug",icon:"🌏",lk:0,gdp:.10,wage:.07,fr:.25,gi:-.03,chain:["Planetary management initiated","New role: Biosphere Architect","Ecosystem restoration accelerates","Sustainable civilization achieved"]},
+]];
+
+const DECADES=["2030","2040","2050","2060","2070","2080","2090","2100"];
+const DECADE_INTROS=["AI matches human performance in image and speech recognition. The automation era begins.","Humanoid robots reach price parity with minimum-wage labor. Pressure mounts.","AI outperforms humans on most cognitive benchmarks. New occupations emerge — for now.","Half of routine jobs restructured. The question: does AI replace or augment?","AI outperforms humans in 80% of cognitive tasks. The frontier expands — or contracts.","First fully automated cities proposed. Who benefits from the machine age?","General-purpose humanoid workers enter mass production. The endgame approaches.","The final decade. Your choices have shaped civilization. What world did you build?"];
+
+const ADVISORS=[{name:"Marcus Webb",role:"Tech CEO",bias:"auto",icon:"👔"},{name:"Dr. Amara Osei",role:"Labor Economist",bias:"aug",icon:"📊"},{name:"Priya Kapoor",role:"VC Partner",bias:"auto",icon:"💼"}];
+
+function advQ(a,r,gi,trap){
+  const i=r%4;
+  if(a.bias==="auto"&&a.role==="Tech CEO"){
+    if(trap)return"We've built peak efficiency. Stay the course.";
+    return["Automation is inevitable. Lead or follow.","Every auto dollar returns 3x. Simple math.","Competitors are automating. No room for sentiment.","Workers adapt. They always do. Ship it."][i];
+  }
+  if(a.bias==="auto"){
+    if(trap)return"Returns speak for themselves.";
+    return["Scalable models win. Always.","Market rewards capital efficiency.","Human-in-the-loop is a phase.","My LPs want returns, not experiments."][i];
+  }
+  if(trap)return"We're in the trap. Every augmentation dollar fights concentrated power.";
+  if(gi>.55)return"Concentration accelerating. Pivot to augmentation. Now.";
+  return["Augmentation preserves bargaining power.","New occupations > automating old ones.","Watch the wage-GDP gap.","The Turing Trap is real. Look at the Gini."][i];
+}
+
+const LOBBY=[null,null,null,{text:"The Autonomous Systems Coalition spent $2B lobbying for automation tax credits. Accept their proposal?",y:{gdp:.03,gi:.04,wage:-.02},n:{gdp:-.01,gi:-.01,wage:.01}},null,{text:"Tech monopolies demand deregulation of automated labor. Comply for short-term growth?",y:{gdp:.04,gi:.05,wage:-.03},n:{gdp:-.02,gi:-.02,wage:.02}},null,null];
+
+const WSA=[{n:"Maria, 34",s:"Warehouse coordinator. Automated out. Retraining.",icon:"😔"},{n:"David, 52",s:"Truck driver, 28 years. Fleet autonomous. Retired early.",icon:"😞"},{n:"Kenji, 41",s:"Paralegal. Department replaced by AI. Searching.",icon:"😟"},{n:"Linda, 47",s:"Call center manager. Automated overnight.",icon:"😢"},{n:"Carlos, 38",s:"Retail associate. Store automated. Gig work.",icon:"😔"},{n:"Aisha, 29",s:"Radiologist. Hospital went full-auto imaging.",icon:"😞"},{n:"Tom, 55",s:"Construction foreman. Robots don't need foremen.",icon:"😟"},{n:"Yuki, 33",s:"Financial analyst. AI models now. Pivoting.",icon:"😢"}];
+const WSG=[{n:"James, 28",s:"First-gen AI-augmented structural engineer. Didn't exist in 2030.",icon:"😊"},{n:"Priya, 36",s:"Genomic therapist. 3x her old salary.",icon:"🙂"},{n:"Elena, 42",s:"Climate coordinator. Prevented two regional droughts.",icon:"😊"},{n:"Marcus, 31",s:"Synthetic biologist. Designs organisms with AI.",icon:"🙂"},{n:"Fatima, 39",s:"AI-augmented teacher. Students up 60%.",icon:"😊"},{n:"Chen, 27",s:"Neural interface designer. New field. High demand.",icon:"🙂"},{n:"Sofia, 44",s:"Precision agri-specialist. 10x food output.",icon:"😊"},{n:"Raj, 35",s:"Space habitat architect. Impossible alone.",icon:"🙂"}];
+
+/* ══════ ENGINE ══════ */
+function clamp(v,l,h){return Math.max(l,Math.min(h,v))}
+function sim(p,cards,lob,trap){
+  let gB=0,wB=0,fB=0,giB=0;
+  cards.forEach(c=>{gB+=c.gdp;wB+=c.wage;fB+=c.fr;giB+=c.gi});
+  if(lob){gB+=lob.gdp||0;wB+=lob.wage||0;giB+=lob.gi||0}
+  if(trap){wB-=.02;giB+=.015;fB*=.6}
+  const fm=Math.max(.4,Math.min(1.5,p.frontier/5));
+  const gdp=p.gdp*(1+gB*fm+.015);
+  const frontier=clamp(p.frontier*(1+fB),1,60);
+  const medianWage=clamp(p.medianWage*(1+wB+.005),.3,gdp*.7);
+  const gini=clamp(p.gini+giB,.2,.88);
+  return{gdp,medianWage,frontier,gini,inTrap:gini>.62};
+}
+function simPath(init,n,mode){let s={...init};const h=[s];for(let r=0;r<n;r++){const c=CARDS[r].filter(x=>x.t===mode);s=sim(s,c,null,s.gini>.62);s={...s,inTrap:s.gini>.62};h.push(s)}return h}
+
+function genHL(prev,next,cards){
+  const hl=[];const ha=cards.some(c=>c.t==="auto"),hg=cards.some(c=>c.t==="aug");
+  const wd=next.medianWage-prev.medianWage,gd=next.gini-prev.gini;
+  if(ha&&wd<-.3){const ac=cards.find(c=>c.t==="auto");hl.push({t:ac.n+" rollout triggers mass displacement",tone:"bad"})}
+  else if(ha)hl.push({t:"Productivity surges as automation deployed",tone:"neutral"});
+  if(hg&&wd>.2)hl.push({t:"Median wages climb as augmented roles expand",tone:"good"});
+  else if(hg){const gc=cards.find(c=>c.t==="aug");hl.push({t:"New occupation born: "+gc.n,tone:"good"})}
+  if(gd>.03)hl.push({t:"Wealth gap widens to historic levels",tone:"bad"});
+  else if(gd<-.01)hl.push({t:"Inequality measures improve modestly",tone:"good"});
+  if(next.inTrap&&!prev.inTrap)hl.push({t:"BREAKING: Tech monopolies seize political influence",tone:"bad"});
+  if(next.frontier>prev.frontier*1.12)hl.push({t:"Innovation frontier expands — new industries emerge",tone:"good"});
+  return hl.slice(0,3);
+}
+
+function getEnding(s){
+  if(s.gini>.72)return"Three tech dynasties control 60% of global production. Citizens receive modest basic income but have no political leverage. Innovation stalled when the frontier stopped expanding. This is the Turing Trap — and there's no way out.";
+  if(s.gini>.62)return"The economy grew, but gains pooled at the top. A class of AI professionals does well, but millions were left behind. Political tensions simmer. The trap is closing, and each year escape gets harder.";
+  if(s.gini>.50)return"A mixed legacy. GDP is strong and some new industries emerged, but inequality crept up. The next generation inherits a divided economy with hard choices. The trap is visible on the horizon.";
+  if(s.frontier>15)return"Occupations outnumber 2030 by 4 to 1. A genomics technician in rural Kansas earns more than a 2030 software engineer. AI expanded what humans could do rather than replacing them. The pie grew, and most people got a bigger slice.";
+  return"Growth was steady, inequality manageable, new industries kept emerging. Not utopia, but broadly shared prosperity. You navigated the narrow path between stagnation and concentration. You avoided the trap.";
+}
+
+/* ══════ SKYLINE ══════ */
+function skyline(gdp,gini,frontier,autoC,augC,inTrap,round){
+  const w=520,h=200;
+  const skyG=inTrap?`<linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1a0505"/><stop offset="50%" stop-color="#2a0a08"/><stop offset="100%" stop-color="#0a0404"/></linearGradient>`
+    :`<linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#060e22"/><stop offset="40%" stop-color="#0e1a38"/><stop offset="100%" stop-color="#0a1225"/></linearGradient>`;
+
+  let buildings="";
+  const bCount=14+Math.floor(gdp/5);
+  const maxH=40+Math.min(gdp*4,120);
+  const autoRatio=autoC/(autoC+augC+1);
+
+  for(let i=0;i<Math.min(bCount,28);i++){
+    const hash=((i+1)*2654435761)>>>0;
+    const x=(i/(bCount-1))*(w-60)+30;
+    const bw=14+((hash>>4)%12);
+    const bh=20+((hash>>8)%100)/100*maxH;
+    const isMega=autoRatio>.6&&(i===Math.floor(bCount/2)||i===Math.floor(bCount/3));
+    const finalH=isMega?bh*1.8:bh;
+    const y=h-20-finalH;
+
+    const col=inTrap?(isMega?"#2a1515":"#1a0e0e"):(autoRatio>.5?`hsl(${210+i*2},15%,${12+i}%)`:`hsl(${160+i*5},${25+i*2}%,${15+i}%)`);
+
+    buildings+=`<rect x="${x}" y="${y}" width="${bw}" height="${finalH}" fill="${col}" rx="1"/>`;
+
+    // Windows
+    const wRows=Math.floor(finalH/10);
+    const wCols=Math.floor(bw/6);
+    for(let r=0;r<wRows;r++){
+      for(let c=0;c<wCols;c++){
+        const litChance=autoRatio>.5?.15+augC*.02:.4+augC*.03;
+        const lit=((hash*(r+1)*(c+1))>>>0)%100/100<litChance;
+        if(lit){
+          const wx=x+3+c*6;const wy=y+4+r*10;
+          const wc=inTrap?(isMega?"#e8524a":"#553333"):(autoRatio>.5?"#334455":"#e8c547");
+          buildings+=`<rect x="${wx}" y="${wy}" width="3" height="4" fill="${wc}" opacity="${.3+Math.random()*.5}" rx=".5"/>`;
+        }
+      }
+    }
+  }
+
+  // Street level people
+  let people="";
+  const pplCount=Math.max(2,Math.floor(12-autoC*1.5+augC*2));
+  for(let i=0;i<pplCount;i++){
+    const px=40+((i*73+17)%440);
+    const col=["#6ec4a8","#dbb840","#9878c0","#e8524a","#6eb4d8"][i%5];
+    people+=`<circle cx="${px}" cy="${h-12}" r="2" fill="${col}" opacity=".7"/>`;
+    people+=`<line x1="${px}" y1="${h-10}" x2="${px}" y2="${h-5}" stroke="${col}" stroke-width="1" opacity=".5"/>`;
+  }
+
+  // Stars
+  let stars="";
+  for(let i=0;i<20;i++){
+    const sx=((i*127+53)%w);const sy=((i*83+29)%(h-80));
+    stars+=`<circle cx="${sx}" cy="${sy}" r=".7" fill="white" opacity="${.2+Math.random()*.3}"/>`;
+  }
+
+  // Trap overlay
+  const overlay=inTrap?`<rect width="${w}" height="${h}" fill="rgba(232,82,74,.06)"><animate attributeName="opacity" values=".02;.08;.02" dur="3s" repeatCount="indefinite"/></rect>`:"";
+
+  // Ground
+  const ground=`<rect x="0" y="${h-20}" width="${w}" height="20" fill="${inTrap?"#0e0606":"#080e1a"}"/>`;
+
+  return`<div class="skyline-wrap"><svg viewBox="0 0 ${w} ${h}" width="100%"><defs>${skyG}</defs><rect width="${w}" height="${h}" fill="url(#sg)"/>${stars}${buildings}${ground}${people}${overlay}</svg></div>`;
+}
+
+/* ══════ CHARTS ══════ */
+function divChart(hist,w,h){
+  if(hist.length<2)return"";
+  const bG=hist[0].gdp,bW=hist[0].medianWage;
+  const gN=hist.map(x=>(x.gdp/bG)*100),wN=hist.map(x=>(x.medianWage/bW)*100);
+  const all=[...gN,...wN],mx=Math.max(...all)*1.1,mn=Math.min(...all)*.9,rng=mx-mn||1;
+  const toP=d=>d.map((v,i)=>({x:(i/Math.max(d.length-1,1))*w,y:h-((v-mn)/rng)*h}));
+  const gP=toP(gN),wP=toP(wN);
+  const gap=gN[gN.length-1]-wN[wN.length-1];
+  const fill=`M${gP.map(p=>`${p.x},${p.y}`).join(" L")} L${wP.slice().reverse().map(p=>`${p.x},${p.y}`).join(" L")} Z`;
+  return`<div class="div-chart"><div style="display:flex;justify-content:space-between;margin-bottom:4px"><div><span class="mono" style="font-size:10px;color:#6ec4a8">● GDP</span> <span class="mono" style="font-size:10px;color:#dbb840;margin-left:8px">● Median Wage</span></div>${gap>20?`<span class="mono" style="font-size:10px;color:#e8524a">gap: ${gap.toFixed(0)}pts</span>`:""}</div><svg width="100%" viewBox="0 0 ${w} ${h}" style="display:block"><path d="${fill}" fill="${gap>20?"rgba(232,82,74,.12)":"rgba(219,184,64,.06)"}"/><polyline points="${gP.map(p=>`${p.x},${p.y}`).join(" ")}" fill="none" stroke="#6ec4a8" stroke-width="2" stroke-linecap="round"/><polyline points="${wP.map(p=>`${p.x},${p.y}`).join(" ")}" fill="none" stroke="#dbb840" stroke-width="2" stroke-linecap="round"/></svg><div style="display:flex;justify-content:space-between;margin-top:2px"><span style="font-size:9px;color:#444">2030</span><span style="font-size:9px;color:#444">${DECADES[Math.min(hist.length-1,7)]}</span></div></div>`;
+}
+
+function compChart(player,autoH,augH,w,h){
+  const all=[...player,...autoH,...augH].map(x=>x.gdp);
+  const mx=Math.max(...all)*1.1,mn=Math.min(...all)*.9,rng=mx-mn||1;
+  const ml=Math.max(player.length,autoH.length,augH.length);
+  const toP=(d,col,dash)=>{const pts=d.map((x,i)=>`${(i/Math.max(ml-1,1))*w},${h-((x.gdp-mn)/rng)*h}`).join(" ");return`<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${dash?1.5:2.5}" ${dash?'stroke-dasharray="4 3" opacity=".6"':""} stroke-linecap="round"/>`};
+  return`<div class="mono" style="font-size:10px;color:var(--dim);margin-bottom:6px;text-transform:uppercase;letter-spacing:1px">What Could Have Been</div><svg width="100%" viewBox="0 0 ${w} ${h}" style="display:block">${toP(autoH,"#e8524a",1)}${toP(augH,"#6ec4a8",1)}${toP(player,"#dbb840",0)}</svg><div class="legend"><span style="color:#e8524a">── Pure Auto</span><span style="color:#dbb840">── Your Path</span><span style="color:#6ec4a8">── Pure Aug</span></div>`;
+}
+
+/* ══════ SENTIMENT ══════ */
+function sentBar(gini,inTrap){
+  const pct=Math.max(5,Math.min(100,(1-((gini-.2)/.68))*100));
+  const col=pct>60?"#6ec4a8":pct>35?"#dbb840":"#e8524a";
+  const face=pct>60?"😊":pct>35?"😐":"😰";
+  const label=pct>60?"Broadly Optimistic":pct>35?"Growing Unease":"Deep Resentment";
+  return`<div class="sentiment"><div class="sent-label"><span style="font-size:10px;color:var(--dim)">PUBLIC SENTIMENT</span><span style="font-size:12px">${face} <span style="font-size:10px;color:${col}">${label}</span></span></div><div class="sent-bar-wrap"><div class="sent-bar" style="width:${pct}%;background:${col}"></div></div></div>`;
+}
+
+/* ══════ STATE ══════ */
+let S={phase:"intro",round:0,sub:"briefing",history:[{gdp:10,medianWage:5,frontier:3,gini:.40,inTrap:false}],sel:[],allSel:[],hl:[],ws:null,autoC:0,augC:0,uAS:0,uGS:0,sentiment:70};
+const init=S.history[0];
+const autoP=simPath(init,8,"auto"),augP=simPath(init,8,"aug");
+function cur(){return S.history[S.history.length-1]}
+
+/* ══════ RENDER ══════ */
+function R(){
+  const c=cur();
+  document.body.className=c.inTrap?"trap":"";
+  if(soundOn)updateSound(c.gini,c.inTrap);
+  const app=document.getElementById("app");
+  let h="";
+
+  if(S.phase==="intro")h=rIntro(c);
+  else if(S.phase==="playing")h=rPlay(c);
+  else if(S.phase==="end")h=rEnd(c);
+
+  app.innerHTML=`<div class="fade-up">${h}</div>`;
+  bind();
+}
+
+function rIntro(c){
+  return`${skyline(10,.4,3,0,0,false,0)}
+  <div class="intro-title">The Turing Trap</div>
+  <div class="intro-sub">AI Economy Simulator</div>
+  <div class="panel" style="padding:20px">
+    <p style="font-size:14px;line-height:1.8;color:var(--muted);margin-bottom:12px">You control AI policy across <strong style="color:var(--text)">8 decades</strong>. Each round, fund <strong style="color:var(--gold)">2 of 4 AI projects</strong>. Your choices shape a civilization.</p>
+    <p style="font-size:14px;line-height:1.8;color:var(--muted);margin-bottom:12px"><span style="color:var(--auto)">Automation</span> replaces workers — fast GDP, concentrated power. <span style="color:var(--aug)">Augmentation</span> expands capabilities — slower but creates new industries and shares prosperity.</p>
+    <p style="font-size:13px;line-height:1.8;color:var(--auto)">If wealth concentrates too far, the system locks in. Lobbying warps your options. Automation is irreversible.</p>
+  </div>
+  <div class="intro-chips">
+    <div class="intro-chip"><div class="ic-icon">🔒</div><div class="ic-label">Automation is irreversible</div></div>
+    <div class="intro-chip"><div class="ic-icon">📰</div><div class="ic-label">Newspaper shows consequences</div></div>
+    <div class="intro-chip"><div class="ic-icon">🔊</div><div class="ic-label">Sound shifts with your economy</div></div>
+  </div>
+  <p class="mono" style="font-size:9px;color:var(--dimmest);text-align:center;margin-bottom:14px">Based on Erik Brynjolfsson, "The Turing Trap" (Dædalus, 2022)</p>
+  <button class="btn" onclick="startGame()">Begin: 2030s →</button>`;
+}
+
+function rPlay(c){
+  const inTrap=c.inTrap;
+  let h=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <span class="serif" style="font-size:22px;color:var(--accent)">${DECADES[S.round]}s</span>
+    <div class="round-dots">${DECADES.map((_,i)=>`<div class="round-dot" style="background:${i<S.round?(S.history[i+1]?.inTrap?"var(--auto)":"var(--aug)"):i===S.round?"var(--gold)":"var(--border)"}"></div>`).join("")}</div>
+  </div>`;
+  h+=skyline(c.gdp,c.gini,c.frontier,S.autoC,S.augC,inTrap,S.round);
+
+  if(S.sub==="briefing")h+=rBrief(c,inTrap);
+  else if(S.sub==="choose")h+=rChoose(c,inTrap);
+  else if(S.sub==="lobby")h+=rLobby();
+  else if(S.sub==="chain")h+=rChain(c);
+  else if(S.sub==="results")h+=rResults(c);
+  return h;
+}
+
+function rBrief(c,trap){
+  return`
+  <div class="panel" style="font-size:13px;color:#8890a4;line-height:1.6;font-style:italic">${DECADE_INTROS[S.round]}</div>
+  ${sentBar(c.gini,trap)}
+  <div class="metrics">${mBox("GDP","$"+c.gdp.toFixed(1)+"T","var(--aug)")}${mBox("Median Wage","$"+c.medianWage.toFixed(1)+"K","var(--gold)")}${mBox("Innovation",c.frontier.toFixed(1),"var(--purple)")}${mBox("Gini",c.gini.toFixed(2),c.gini>.55?"var(--auto)":"var(--gold)")}</div>
+  <div class="panel">${divChart(S.history,280,70)}</div>
+  ${trap?`<div class="panel panel-glow-auto" style="font-size:12px;color:#d8a0a0;line-height:1.5;animation:glowPulse 2s infinite">⚠ <strong>TURING TRAP ACTIVE.</strong> Concentrated power warps policy. Augmentation dampened. Lobbying intensifies. The economy is locked in.</div>`:""}
+  <button class="btn" onclick="toChoose()">Review Projects →</button>`;
+}
+
+function rChoose(c,trap){
+  const cards=CARDS[S.round];
+  return`<div style="font-size:12px;color:var(--dim);margin-bottom:10px;text-align:center">Select <strong style="color:var(--gold)">2 projects</strong> to fund this decade</div>
+  <div class="advisors">${ADVISORS.map((a,i)=>{
+    const faded=trap&&a.bias==="aug";
+    return`<div class="advisor${faded?" faded":""}"><div style="font-size:14px;margin-bottom:3px">${a.icon}</div><div style="font-size:9px;font-weight:600;color:var(--accent);margin-bottom:3px">${a.name}</div><div style="font-size:10px;color:#666;line-height:1.4;font-style:italic">"${advQ(a,S.round,c.gini,trap)}"</div></div>`;
+  }).join("")}</div>
+  <div class="cards-grid">${cards.map((card,i)=>{
+    const sel=S.sel.find(x=>x.id===card.id);
+    const isA=card.t==="auto";const ac=isA?"var(--auto)":"var(--aug)";
+    const dimmed=S.sel.length>=2&&!sel;
+    return`<div class="p-card${sel?(isA?" sel-auto":" sel-aug"):""}${dimmed?" dimmed":""}" data-id="${card.id}" style="animation:cardDeal .4s ease ${i*.08}s both">
+      ${card.lk?'<div class="lock">🔒</div>':""}
+      ${sel?`<div class="check" style="background:${ac}">✓</div>`:""}
+      <div class="card-icon">${card.icon}</div>
+      <div class="card-name" style="color:${ac}">${card.n}</div>
+      <div class="card-desc">${card.d}</div>
+      <div>
+        <span class="tag" style="color:${card.gdp>.08?"var(--aug)":"#888"};border-color:${card.gdp>.08?"rgba(110,196,168,.3)":"rgba(136,136,136,.2)"};background:${card.gdp>.08?"rgba(110,196,168,.08)":"rgba(136,136,136,.06)"}">GDP +${(card.gdp*100).toFixed(0)}%</span>
+        <span class="tag" style="color:${card.wage>=0?"var(--aug)":"var(--auto)"};border-color:${card.wage>=0?"rgba(110,196,168,.3)":"rgba(232,82,74,.3)"};background:${card.wage>=0?"rgba(110,196,168,.08)":"rgba(232,82,74,.08)"}">Wage ${card.wage>0?"+":""}${(card.wage*100).toFixed(0)}%</span>
+        ${card.fr>.05?`<span class="tag" style="color:var(--purple);border-color:rgba(152,120,192,.3);background:rgba(152,120,192,.08)">Frontier+</span>`:""}
+      </div>
+    </div>`;
+  }).join("")}</div>
+  <button class="btn" ${S.sel.length!==2?"disabled":""} onclick="confirmCards()">Fund Selected Projects →</button>`;
+}
+
+function rLobby(){
+  const ev=LOBBY[S.round];
+  return`<div class="panel" style="text-align:center;padding:22px 18px;border-color:rgba(219,184,64,.3);background:rgba(219,184,64,.04)">
+    <div style="font-size:16px;margin-bottom:8px">💼</div>
+    <div class="serif" style="font-size:20px;color:var(--gold);margin-bottom:12px;line-height:1.3">Lobbying Event</div>
+    <p style="font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:18px">${ev.text}</p>
+    <div class="lobby-btns"><button class="btn btn-gold" onclick="handleLobby(true)">Accept</button><button class="btn" onclick="handleLobby(false)">Resist</button></div>
+  </div>`;
+}
+
+function rChain(c){
+  let h=`<div style="font-size:12px;color:var(--dim);margin-bottom:10px;text-align:center">Consequences ripple through the economy...</div>`;
+  S.sel.forEach((card,ci)=>{
+    const isA=card.t==="auto";const col=isA?"var(--auto)":"var(--aug)";
+    h+=`<div class="panel" style="border-color:${isA?"rgba(232,82,74,.3)":"rgba(110,196,168,.3)"};background:${isA?"rgba(232,82,74,.03)":"rgba(110,196,168,.03)"}">
+      <div style="font-size:13px;font-weight:600;color:${col};margin-bottom:10px">${card.icon} ${card.n}</div>
+      <div class="chain">${card.chain.map((step,si)=>`
+        ${si>0?`<div class="chain-arrow" style="animation:chainStep .3s ease ${ci*.6+si*.2+.1}s both">↓</div>`:""}
+        <div class="chain-step" style="background:${isA?"rgba(232,82,74,.06)":"rgba(110,196,168,.06)"};color:${isA?"#d8a0a0":"#a0d8c0"};animation:chainStep .4s ease ${ci*.6+si*.2}s both">${step}</div>
+      `).join("")}</div>
+    </div>`;
+  });
+  h+=`<button class="btn" onclick="toResults()">See Results →</button>`;
+  return h;
+}
+
+function rResults(c){
+  const hl0=S.hl[0]||{t:"Economic changes underway",tone:"neutral"};
+  const otherHL=S.hl.slice(1);
+  return`
+  <div class="newspaper">
+    <div class="news-mast">
+      <h2>The Daily Frontier</h2>
+      <div class="dateline">Est. 2030 · ${DECADES[S.round]}s Edition · Vol. ${S.round+1}</div>
+    </div>
+    <div class="news-body">
+      <div class="news-headline">${hl0.t}</div>
+      <div class="news-sub">The effects of this decade's AI policy reverberate across the economy as ${c.gdp.toFixed(1)} trillion in output reshapes who works, who profits, and who gets left behind.</div>
+      ${otherHL.length?`<hr class="news-rule"><div class="news-sidebar">${otherHL.map(h=>`<div class="news-sidebar-item"><strong style="color:${h.tone==="bad"?"#8b3030":h.tone==="good"?"#2a6b4a":"#555"}">${h.tone==="bad"?"⬇":"⬆"} ${h.tone==="bad"?"Concerning":"Positive"}</strong>${h.t}</div>`).join("")}</div>`:""}
+      ${S.ws?`<div class="news-worker"><strong>${S.ws.icon} ${S.ws.n}:</strong> ${S.ws.s}</div>`:""}
+    </div>
+  </div>
+  ${sentBar(c.gini,c.inTrap)}
+  <div class="metrics">${mBox("GDP","$"+c.gdp.toFixed(1)+"T","var(--aug)")}${mBox("Median Wage","$"+c.medianWage.toFixed(1)+"K","var(--gold)")}${mBox("Innovation",c.frontier.toFixed(1),"var(--purple)")}${mBox("Gini",c.gini.toFixed(2),c.gini>.55?"var(--auto)":"var(--gold)")}</div>
+  <div class="panel">${divChart(S.history,280,70)}</div>
+  <button class="btn" onclick="nextRound()">${S.round+1>=8?"See Final Results →":"Next Decade: "+DECADES[S.round+1]+"s →"}</button>`;
+}
+
+function rEnd(c){
+  const avgA=S.allSel.length?S.allSel.filter(x=>x.t==="auto").length/S.allSel.length*100:50;
+  return`${skyline(c.gdp,c.gini,c.frontier,S.autoC,S.augC,c.inTrap,8)}
+  <div class="panel end-narrative" style="background:linear-gradient(135deg,var(--card),${c.gini>.6?"#1a0808":"#081520"})">
+    <div class="end-title">The World You Built</div>
+    <p style="font-size:14px;color:var(--muted);line-height:1.9">${getEnding(c)}</p>
+  </div>
+  <div class="metrics">${mBox("Final GDP","$"+c.gdp.toFixed(1)+"T","var(--aug)")}${mBox("Median Wage","$"+c.medianWage.toFixed(1)+"K","var(--gold)")}${mBox("Innovation Frontier",c.frontier.toFixed(1),"var(--purple)")}${mBox("Gini Coefficient",c.gini.toFixed(2),c.gini>.6?"var(--auto)":"var(--gold)")}</div>
+  <div class="panel">${compChart(S.history,autoP,augP,300,110)}</div>
+  <div class="panel" style="font-size:12px;color:#6a8a80;line-height:1.7;border-color:rgba(110,196,168,.15);background:rgba(110,196,168,.04)">
+    <strong style="color:var(--aug)">Brynjolfsson's argument:</strong> Automating existing tasks has a ceiling — like automating ancient Greek pottery and sheep-herding. The vast majority of economic value comes from entirely <em>new</em> capabilities that augmentation creates. But technologists, businesses, and policymakers each have excess incentives to automate, creating a feedback loop where concentrated power becomes self-reinforcing — the Turing Trap.
+  </div>
+  <div class="mono" style="text-align:center;font-size:10px;color:var(--dim);margin-bottom:12px">Automation rate: ${avgA.toFixed(0)}% · Rounds played: 8</div>
+  <button class="btn" onclick="restart()">Play Again</button>`;
+}
+
+function mBox(l,v,col){return`<div class="metric"><div class="metric-label">${l}</div><div class="metric-value" style="color:${col}">${v}</div></div>`}
+
+/* ══════ ACTIONS ══════ */
+function startGame(){S.phase="playing";S.sub="briefing";R()}
+function toChoose(){S.sub="choose";R()}
+
+function toggleCard(id){
+  const cards=CARDS[S.round];const card=cards.find(c=>c.id===id);if(!card)return;
+  const idx=S.sel.findIndex(c=>c.id===id);
+  if(idx>=0)S.sel.splice(idx,1);else if(S.sel.length<2)S.sel.push(card);
+  R();
+}
+
+function confirmCards(){
+  if(S.sel.length!==2)return;
+  S.autoC+=S.sel.filter(c=>c.t==="auto").length;
+  S.augC+=S.sel.filter(c=>c.t==="aug").length;
+  S.allSel.push(...S.sel);
+  if(LOBBY[S.round]){S.sub="lobby";R();return}
+  runSim(null);
+}
+
+function handleLobby(accept){
+  const ev=LOBBY[S.round];
+  runSim(accept?ev.y:ev.n);
+}
+
+function runSim(lob){
+  const prev=cur();
+  const next=sim(prev,S.sel,lob,prev.inTrap);
+  S.hl=genHL(prev,next,S.sel);
+  const ha=S.sel.some(c=>c.t==="auto"),hg=S.sel.some(c=>c.t==="aug");
+  S.ws=null;
+  if(ha&&S.uAS<WSA.length){S.ws=WSA[S.uAS];S.uAS++}
+  else if(hg&&S.uGS<WSG.length){S.ws=WSG[S.uGS];S.uGS++}
+  S.history.push({gdp:next.gdp,medianWage:next.medianWage,frontier:next.frontier,gini:next.gini,inTrap:next.inTrap});
+  S.sub="chain";R();
+}
+
+function toResults(){S.sub="results";R()}
+
+function nextRound(){
+  if(S.round+1>=8){S.phase="end";R();return}
+  S.round++;S.sel=[];S.sub="briefing";R();
+}
+
+function restart(){
+  S={phase:"intro",round:0,sub:"briefing",history:[{gdp:10,medianWage:5,frontier:3,gini:.40,inTrap:false}],sel:[],allSel:[],hl:[],ws:null,autoC:0,augC:0,uAS:0,uGS:0};
+  R();
+}
+
+function bind(){
+  document.querySelectorAll(".p-card").forEach(el=>{
+    el.addEventListener("click",()=>toggleCard(el.dataset.id));
+  });
+}
+
+window.startGame=startGame;window.toChoose=toChoose;window.confirmCards=confirmCards;
+window.handleLobby=handleLobby;window.toResults=toResults;window.nextRound=nextRound;
+window.restart=restart;window.toggleSound=toggleSound;
+
+R();
+</script>
+</body>
+</html>
